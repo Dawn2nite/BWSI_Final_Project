@@ -1,3 +1,0 @@
-/Users/josephhu/Documents/Arduino/BWSI/build/CMakeFiles/bwsi.dir
-/Users/josephhu/Documents/Arduino/BWSI/build/CMakeFiles/edit_cache.dir
-/Users/josephhu/Documents/Arduino/BWSI/build/CMakeFiles/rebuild_cache.dir
