@@ -60,10 +60,13 @@ void PIRsensor::detect(){
 ThermistorSensor::ThermistorSensor(int pin) : sensor(pin){}
 
 void ThermistorSensor::begin(){
+  pinMode(pin, INPUT);
+  int value = analogRead(pin);
   
 }
 
 void ThermistorSensor::detect(){
+  
   
 }
 
