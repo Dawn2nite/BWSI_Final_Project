@@ -1,45 +1,52 @@
-#include <arduino.h>
 #ifndef SENSORS_H
 #define SENSORS_H
 
+#include <Arduino.h>
 
-class sensor{
-  protected:
-    int pin;
-  public:
-    sensor(int pin);
+class Sensor {
+protected:
+  int pin;
 
-    virtual void begin() = 0;
-    virtual void detect() = 0;
-  
+public:
+  Sensor(int pin);
+
+  virtual void begin() = 0;
+  virtual void update() = 0;
+
+  virtual ~Sensor() {}
 };
 
-class PIRsensor : public sensor {
-  private:
-    int calibrationTime = 30;        
-    //the time when the sensor outputs a low impulse
-    long unsigned int lowIn;         
-    //the amount of milliseconds the sensor has to be low 
-    //before we assume all motion has stopped
-    long unsigned int pause = 5000;  
+class PIRsensor : public Sensor {
+private:
+  unsigned long lowIn = 0;
+  unsigned long pause = 5000;
 
-    bool lockLow = true;
-    bool takeLowTime;  
+  bool currentState = false;
+  bool previousState = false;
+  bool takeLowTime = false;
 
-  //the digital pin connected to the PIR sensor's output
-  public:
-    PIRsensor(int pin);
-    void begin() override;
-    void detect() override;
+  unsigned long lastMotionTime = 0;
+
+public:
+  PIRsensor(int pin);
+
+  void begin() override;
+  void update() override;
+
+  bool motionDetected() const;
+  bool motionJustStarted() const;
+  bool motionJustEnded() const;
+
+  unsigned long getLastMotionTime() const;
 };
 
-class ThermistorSensor : public sensor {
-  public:
-    ThermistorSensor(int pin);
-    void begin() override;
-    void detect() override;
+class ThermistorSensor : public Sensor {
+public:
+  ThermistorSensor(int pin);
 
-
+  void begin() override;
+  void update() override;
 };
+
 
 #endif

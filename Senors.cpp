@@ -1,73 +1,68 @@
 #include "Sensors.h"
 
-sensor::sensor(int pin) : pin(pin) {
+Sensor::Sensor(int pin) {
+  this->pin = pin;
 }
 
-PIRsensor::PIRsensor(int pin) : sensor(pin){}
+// --------------------
+// PIR SENSOR
+// --------------------
 
-void PIRsensor::begin(){
+PIRsensor::PIRsensor(int pin) : Sensor(pin) {}
 
-  pinMode( pin, INPUT);
+void PIRsensor::begin() {
+  pinMode(pin, INPUT_PULLDOWN);
+  lastMotionTime = millis();
+}
 
-  Serial.print(" PIR calibrating sensor ");
-  for(int i = 0; i < calibrationTime; i++){
-    Serial.print(".");
-    delay(1000);
+void PIRsensor::update() {
+  previousState = currentState;
+
+  bool rawState = digitalRead(pin) == HIGH;
+
+  if (rawState) {
+    currentState = true;
+    lastMotionTime = millis();
+    takeLowTime = true;
+  } 
+  else {
+    if (takeLowTime) {
+      lowIn = millis();
+      takeLowTime = false;
     }
-  Serial.println(" done");
-  Serial.println("SENSOR ACTIVE");
-  delay(50);
-  
-}
 
-void PIRsensor::detect(){
-  if(digitalRead(pin) == HIGH){
-       //digitalWrite(ledPin, HIGH);   //the led visualizes the sensors output pin state
-    if(lockLow){  
-      //makes sure we wait for a transition to LOW before any further output is made:
-      lockLow = false;            
-      Serial.println("---");
-      Serial.print("motion detected at ");
-      Serial.print(millis()/1000);
-      Serial.println(" sec"); 
-      delay(50);
-      }         
-      takeLowTime = true;
-      }
-
-    if(digitalRead(pin) == LOW){       
-      //digitalWrite(ledPin, LOW);  //the led visualizes the sensors output pin state
-
-      if(takeLowTime){
-        lowIn = millis();          //save the time of the transition from high to LOW
-        takeLowTime = false;       //make sure this is only done at the start of a LOW phase
-        }
-       //if the sensor is low for more than the given pause, 
-       //we assume that no more motion is going to happen
-    if(!lockLow && millis() - lowIn > pause){  
-      //makes sure this block of code is only executed again after 
-      //a new motion sequence has been detected
-      lockLow = true;                        
-      Serial.print("motion ended at ");      //output
-      Serial.print((millis() - pause)/1000);
-      Serial.println(" sec");
-      delay(50);
-        }
+    if (currentState && millis() - lowIn > pause) {
+      currentState = false;
     }
   }
+}
 
+bool PIRsensor::motionDetected() const {
+  return currentState;
+}
 
-ThermistorSensor::ThermistorSensor(int pin) : sensor(pin){}
+bool PIRsensor::motionJustStarted() const {
+  return currentState && !previousState;
+}
 
-void ThermistorSensor::begin(){
+bool PIRsensor::motionJustEnded() const {
+  return !currentState && previousState;
+}
+
+unsigned long PIRsensor::getLastMotionTime() const {
+  return lastMotionTime;
+}
+
+// --------------------
+// THERMISTOR SENSOR
+// --------------------
+
+ThermistorSensor::ThermistorSensor(int pin) : Sensor(pin) {}
+
+void ThermistorSensor::begin() {
   pinMode(pin, INPUT);
-  int value = analogRead(pin);
-  
 }
 
-void ThermistorSensor::detect(){
-  
-  
+void ThermistorSensor::update() {
+  // Add thermistor reading logic later
 }
-
-

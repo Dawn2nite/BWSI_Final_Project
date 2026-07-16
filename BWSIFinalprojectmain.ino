@@ -1,142 +1,50 @@
-#define BLYNK_TEMPLATE_ID "YOUR_TEMPLATE_ID"
-#define BLYNK_TEMPLATE_NAME "Kitchen Safety Monitor"
-#define BLYNK_AUTH_TOKEN "YOUR_BLYNK_AUTH_TOKEN"
+#include "BlynkConfig.h"
 
 #include <WiFi.h>
-#include <BlynkSimpleEsp32.h>
+#include "Sensors.h"
+#include "Alarms.h"
 
-const char* ssid = "YOUR_WIFI_NAME";
-const char* password = "YOUR_WIFI_PASSWORD";
+const char* ssid = "HuNet STARLINK";
+const char* password = "quietflamingo162";
 
-const int PIR_PIN = 15;
-const int LED_PIN = 2;
-const int BUZZER_PIN = 33;
+const int PIR_PIN = 27;
+const int LED_PIN = 2;     
+const int BUZZER_PIN = 26;
 
-const unsigned long calibrationTime = 10000;
-const unsigned long motionEndDelay = 5000;
-const unsigned long noMotionTimeout = 20000;
+const unsigned long NO_MOTION_TIMEOUT = 20000;
 
-unsigned long lowIn = 0;
-unsigned long lastMotionTime = 0;
-unsigned long lastBlinkTime = 0;
+PIRsensor pir(PIR_PIN);
 
-bool lockLow = true;
-bool takeLowTime = false;
-bool alarmActive = false;
-bool outputState = false;
-bool notificationSent = false;
+Alarm stoveAlarm(
+  pir,
+  LED_PIN,
+  BUZZER_PIN,
+  "stove_alert",
+  NO_MOTION_TIMEOUT
+);
 
 void setup() {
-
   Serial.begin(115200);
 
-  pinMode(PIR_PIN, INPUT);
-  pinMode(LED_PIN, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
-
-  digitalWrite(LED_PIN, LOW);
-  digitalWrite(BUZZER_PIN, LOW);
+  pir.begin();
+  stoveAlarm.begin();
 
   Serial.println("Connecting to WiFi and Blynk...");
-
   Blynk.begin(BLYNK_AUTH_TOKEN, ssid, password);
 
-  Serial.println("WiFi Connected!");
-  Serial.println("Blynk Connected!");
+  Serial.println("Connected.");
+  Serial.println("Calibrating PIR sensors...");
 
-  Serial.print("Calibrating sensor");
+  delay(10000);
 
-  for (int i = 0; i < calibrationTime / 1000; i++) {
-    Serial.print(".");
-    delay(1000);
-  }
-
-  Serial.println(" Done");
-  Serial.println("Sensor Active");
-
-  lastMotionTime = millis();
+  Serial.println("Sensor active.");
 }
 
 void loop() {
-
   Blynk.run();
 
-  if (digitalRead(PIR_PIN) == HIGH) {
-
-    lastMotionTime = millis();
-
-    if (alarmActive) {
-
-      alarmActive = false;
-      notificationSent = false;
-
-      digitalWrite(LED_PIN, LOW);
-      digitalWrite(BUZZER_PIN, LOW);
-
-      Serial.println("Motion detected. Alarm stopped.");
-    }
-
-    if (lockLow) {
-
-      lockLow = false;
-
-      Serial.println("------------------------");
-      Serial.print("Motion detected at ");
-      Serial.print(millis() / 1000.0);
-      Serial.println(" sec");
-    }
-
-    takeLowTime = true;
-  }
-
-  else {
-
-    if (takeLowTime) {
-
-      lowIn = millis();
-      takeLowTime = false;
-    }
-
-    if (!lockLow && (millis() - lowIn > motionEndDelay)) {
-
-      lockLow = true;
-
-      Serial.print("Motion ended at ");
-      Serial.print((millis() - motionEndDelay) / 1000.0);
-      Serial.println(" sec");
-    }
-  }
-
-  if (!alarmActive &&
-      (millis() - lastMotionTime >= noMotionTimeout)) {
-
-    alarmActive = true;
-
-    Serial.println("No motion detected for 20 seconds! Alarm activated.");
-
-    if (!notificationSent) {
-
-      Blynk.logEvent(
-        "stove_alert",
-        "No motion detected for 20 seconds."
-      );
-
-      notificationSent = true;
-    }
-  }
-
-  if (alarmActive) {
-
-    if (millis() - lastBlinkTime >= 150) {
-
-      lastBlinkTime = millis();
-
-      outputState = !outputState;
-
-      digitalWrite(LED_PIN, outputState);
-      digitalWrite(BUZZER_PIN, outputState);
-    }
-  }
+  pir.update();
+  stoveAlarm.update();
 
   delay(10);
 }
