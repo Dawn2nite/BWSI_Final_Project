@@ -1,70 +1,145 @@
 #include "Sensors.h"
 
-sensor::sensor(int pin) : pin(pin) {
+Sensor::Sensor(int pin) {
+  this->pin = pin;
 }
 
-PIRsensor::PIRsensor(int pin) : sensor(pin){}
+// --------------------
+// PIR SENSOR
+// --------------------
 
-void PIRsensor::begin(){
+PIRsensor::PIRsensor(int pin) : Sensor(pin) {}
 
-  pinMode( pin, INPUT);
+void PIRsensor::begin() {
+  pinMode(pin, INPUT_PULLDOWN);
+  lastMotionTime = millis();
+}
 
-  Serial.print(" PIR calibrating sensor ");
-  for(int i = 0; i < calibrationTime; i++){
-    Serial.print(".");
-    delay(1000);
+void PIRsensor::update() {
+  previousState = currentState;
+
+  bool rawState = digitalRead(pin) == HIGH;
+
+  if (rawState) {
+    currentState = true;
+    lastMotionTime = millis();
+    takeLowTime = true;
+  } 
+  else {
+    if (takeLowTime) {
+      lowIn = millis();
+      takeLowTime = false;
     }
-  Serial.println(" done");
-  Serial.println("SENSOR ACTIVE");
-  delay(50);
-  
-}
 
-void PIRsensor::detect(){
-  if(digitalRead(pin) == HIGH){
-       //digitalWrite(ledPin, HIGH);   //the led visualizes the sensors output pin state
-    if(lockLow){  
-      //makes sure we wait for a transition to LOW before any further output is made:
-      lockLow = false;            
-      Serial.println("---");
-      Serial.print("motion detected at ");
-      Serial.print(millis()/1000);
-      Serial.println(" sec"); 
-      delay(50);
-      }         
-      takeLowTime = true;
-      }
-
-    if(digitalRead(pin) == LOW){       
-      //digitalWrite(ledPin, LOW);  //the led visualizes the sensors output pin state
-
-      if(takeLowTime){
-        lowIn = millis();          //save the time of the transition from high to LOW
-        takeLowTime = false;       //make sure this is only done at the start of a LOW phase
-        }
-       //if the sensor is low for more than the given pause, 
-       //we assume that no more motion is going to happen
-    if(!lockLow && millis() - lowIn > pause){  
-      //makes sure this block of code is only executed again after 
-      //a new motion sequence has been detected
-      lockLow = true;                        
-      Serial.print("motion ended at ");      //output
-      Serial.print((millis() - pause)/1000);
-      Serial.println(" sec");
-      delay(50);
-        }
+    if (currentState && millis() - lowIn > pause) {
+      currentState = false;
     }
   }
-
-
-ThermistorSensor::ThermistorSensor(int pin) : sensor(pin){}
-
-void ThermistorSensor::begin(){
-  
 }
 
-void ThermistorSensor::detect(){
-  
+bool PIRsensor::motionDetected() const {
+  return currentState;
 }
 
+bool PIRsensor::motionJustStarted() const {
+  return currentState && !previousState;
+}
 
+bool PIRsensor::motionJustEnded() const {
+  return !currentState && previousState;
+}
+
+unsigned long PIRsensor::getLastMotionTime() const {
+  return lastMotionTime;
+}
+
+void PIRsensor::resetMotionTimer() {
+  lastMotionTime = millis();
+}
+
+// --------------------
+// TEMPERATURE SENSOR
+// --------------------
+
+TemperatureSensor::TemperatureSensor(
+  int sdaPin,
+  int sclPin,
+  float stoveOnThresholdF,
+  unsigned long readInterval
+)
+  : Sensor(sdaPin),
+    sclPin(sclPin),
+    stoveOnThresholdF(stoveOnThresholdF),
+    readInterval(readInterval) {}
+
+void TemperatureSensor::begin() {
+  Wire.begin(pin, sclPin);
+  ready = mlx.begin();
+
+  if (ready) {
+    lastReadTime = millis() - readInterval;
+    Serial.println("Temperature sensor ready.");
+  } else {
+    Serial.println("Temperature sensor not detected.");
+  }
+}
+
+void TemperatureSensor::update() {
+  newReading = false;
+
+  if (!ready || millis() - lastReadTime < readInterval) {
+    return;
+  }
+
+  lastReadTime = millis();
+
+  ambientC = mlx.readAmbientTempC();
+  ambientF = mlx.readAmbientTempF();
+  objectC = mlx.readObjectTempC();
+  objectF = mlx.readObjectTempF();
+
+  stoveHot = objectF >= stoveOnThresholdF;
+  newReading = true;
+
+  Serial.println("____________________________________");
+
+  Serial.print("Ambient: ");
+  Serial.print(ambientC, 2);
+  Serial.print(" C | ");
+  Serial.print(ambientF, 2);
+  Serial.println(" F");
+
+  Serial.print("Stove: ");
+  Serial.print(objectC, 2);
+  Serial.print(" C | ");
+  Serial.print(objectF, 2);
+  Serial.println(" F");
+}
+
+bool TemperatureSensor::isReady() const {
+  return ready;
+}
+
+bool TemperatureSensor::isStoveHot() const {
+  return stoveHot;
+}
+
+bool TemperatureSensor::hasNewReading() const {
+  return newReading;
+}
+
+float TemperatureSensor::getAmbientC() const {
+  return ambientC;
+}
+
+float TemperatureSensor::getAmbientF() const {
+  return ambientF;
+}
+
+float TemperatureSensor::getObjectC() const {
+  return objectC;
+}
+
+float TemperatureSensor::getObjectF() const {
+  return objectF;
+}
