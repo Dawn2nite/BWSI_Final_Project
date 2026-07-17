@@ -5,12 +5,14 @@ Alarm::Alarm(
   int ledPin,
   int buzzerPin,
   const char* eventCode,
-  unsigned long noMotionTimeout
+  unsigned long noMotionTimeout,
+  AlarmNotifier notifier
 )
   : pir(pirSensor),
     ledPin(ledPin),
     buzzerPin(buzzerPin),
     eventCode(eventCode),
+    notifier(notifier),
     noMotionTimeout(noMotionTimeout) {}
 
 void Alarm::begin() {
@@ -24,7 +26,7 @@ void Alarm::begin() {
 void Alarm::update() {
   if (pir.motionJustStarted()) {
     Serial.println("Motion detected.");
-    Blynk.logEvent(eventCode, "Sensor activated: motion detected near the stove.");
+    notify("Sensor activated: motion detected near the stove.");
 
     if (active) {
       deactivate();
@@ -51,7 +53,7 @@ void Alarm::activate() {
   Serial.println("No motion detected. Alarm activated.");
 
   if (!notificationSent) {
-    Blynk.logEvent(eventCode, "No motion detected near the stove.");
+    notify("No motion detected near the stove.");
     notificationSent = true;
   }
 }
@@ -78,5 +80,11 @@ void Alarm::blinkAndBuzz() {
     } else {
       noTone(buzzerPin);
     }
+  }
+}
+
+void Alarm::notify(const char* message) {
+  if (notifier != nullptr) {
+    notifier(eventCode, message);
   }
 }

@@ -1,9 +1,10 @@
 #ifndef ALARM_H
 #define ALARM_H
 
-#include "BlynkConfig.h"
 #include <Arduino.h>
 #include "Sensors.h"
+
+typedef void (*AlarmNotifier)(const char* eventCode, const char* message);
 
 class Alarm {
 private:
@@ -13,6 +14,7 @@ private:
   int buzzerPin;
 
   const char* eventCode;
+  AlarmNotifier notifier;
 
   unsigned long noMotionTimeout;
   unsigned long lastBlinkTime = 0;
@@ -27,7 +29,8 @@ public:
     int ledPin,
     int buzzerPin,
     const char* eventCode,
-    unsigned long noMotionTimeout
+    unsigned long noMotionTimeout,
+    AlarmNotifier notifier
   );
 
   void begin();
@@ -37,6 +40,7 @@ private:
   void activate();
   void deactivate();
   void blinkAndBuzz();
+  void notify(const char* message);
 };
 
 #endif
