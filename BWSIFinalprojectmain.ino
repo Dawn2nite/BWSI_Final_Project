@@ -8,8 +8,8 @@
 #include "Sensors.h"
 #include "Alarms.h"
 
-const char* ssid = "HuNet STARLINK";
-const char* password = "quietflamingo162";
+const char* ssid = "PUT WIFI NAME";
+const char* password = "PUT WIFI PASSWORD";
 
 const int PIR_PIN = 27;
 const int LED_PIN = 2;     
