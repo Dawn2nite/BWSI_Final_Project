@@ -53,16 +53,93 @@ unsigned long PIRsensor::getLastMotionTime() const {
   return lastMotionTime;
 }
 
-// --------------------
-// THERMISTOR SENSOR
-// --------------------
-
-ThermistorSensor::ThermistorSensor(int pin) : Sensor(pin) {}
-
-void ThermistorSensor::begin() {
-  pinMode(pin, INPUT);
+void PIRsensor::resetMotionTimer() {
+  lastMotionTime = millis();
 }
 
-void ThermistorSensor::update() {
-  // Add thermistor reading logic later
+// --------------------
+// TEMPERATURE SENSOR
+// --------------------
+
+TemperatureSensor::TemperatureSensor(
+  int sdaPin,
+  int sclPin,
+  float stoveOnThresholdF,
+  unsigned long readInterval
+)
+  : Sensor(sdaPin),
+    sclPin(sclPin),
+    stoveOnThresholdF(stoveOnThresholdF),
+    readInterval(readInterval) {}
+
+void TemperatureSensor::begin() {
+  Wire.begin(pin, sclPin);
+  ready = mlx.begin();
+
+  if (ready) {
+    lastReadTime = millis() - readInterval;
+    Serial.println("Temperature sensor ready.");
+  } else {
+    Serial.println("Temperature sensor not detected.");
+  }
+}
+
+void TemperatureSensor::update() {
+  newReading = false;
+
+  if (!ready || millis() - lastReadTime < readInterval) {
+    return;
+  }
+
+  lastReadTime = millis();
+
+  ambientC = mlx.readAmbientTempC();
+  ambientF = mlx.readAmbientTempF();
+  objectC = mlx.readObjectTempC();
+  objectF = mlx.readObjectTempF();
+
+  stoveHot = objectF >= stoveOnThresholdF;
+  newReading = true;
+
+  Serial.println("____________________________________");
+
+  Serial.print("Ambient: ");
+  Serial.print(ambientC, 2);
+  Serial.print(" C | ");
+  Serial.print(ambientF, 2);
+  Serial.println(" F");
+
+  Serial.print("Stove: ");
+  Serial.print(objectC, 2);
+  Serial.print(" C | ");
+  Serial.print(objectF, 2);
+  Serial.println(" F");
+}
+
+bool TemperatureSensor::isReady() const {
+  return ready;
+}
+
+bool TemperatureSensor::isStoveHot() const {
+  return stoveHot;
+}
+
+bool TemperatureSensor::hasNewReading() const {
+  return newReading;
+}
+
+float TemperatureSensor::getAmbientC() const {
+  return ambientC;
+}
+
+float TemperatureSensor::getAmbientF() const {
+  return ambientF;
+}
+
+float TemperatureSensor::getObjectC() const {
+  return objectC;
+}
+
+float TemperatureSensor::getObjectF() const {
+  return objectF;
 }

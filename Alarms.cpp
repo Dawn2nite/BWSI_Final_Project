@@ -2,6 +2,7 @@
 
 Alarm::Alarm(
   PIRsensor& pirSensor,
+  TemperatureSensor& temperatureSensor,
   int ledPin,
   int buzzerPin,
   const char* eventCode,
@@ -9,6 +10,7 @@ Alarm::Alarm(
   AlarmNotifier notifier
 )
   : pir(pirSensor),
+    temperature(temperatureSensor),
     ledPin(ledPin),
     buzzerPin(buzzerPin),
     eventCode(eventCode),
@@ -24,9 +26,18 @@ void Alarm::begin() {
 }
 
 void Alarm::update() {
+  if (!temperature.isReady() || !temperature.isStoveHot()) {
+    if (active) {
+      deactivate();
+      Serial.println("Stove is not hot. Alarm stopped.");
+    }
+
+    notificationSent = false;
+    return;
+  }
+
   if (pir.motionJustStarted()) {
     Serial.println("Motion detected.");
-    notify("Sensor activated: motion detected near the stove.");
 
     if (active) {
       deactivate();
@@ -47,13 +58,23 @@ void Alarm::update() {
   }
 }
 
+void Alarm::stop() {
+  deactivate();
+}
+
+bool Alarm::isActive() const {
+  return active;
+}
+
 void Alarm::activate() {
   active = true;
 
-  Serial.println("No motion detected. Alarm activated.");
+  Serial.print("Activated stove unattended for ");
+  Serial.print(noMotionTimeout / 1000);
+  Serial.println(" seconds.");
 
   if (!notificationSent) {
-    notify("No motion detected near the stove.");
+    notify("WARNING: Stove is hot and unattended.");
     notificationSent = true;
   }
 }

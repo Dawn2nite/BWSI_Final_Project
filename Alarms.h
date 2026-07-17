@@ -9,6 +9,7 @@ typedef void (*AlarmNotifier)(const char* eventCode, const char* message);
 class Alarm {
 private:
   PIRsensor& pir;  
+  TemperatureSensor& temperature;
 
   int ledPin;
   int buzzerPin;
@@ -26,6 +27,7 @@ private:
 public:
   Alarm(
     PIRsensor& pirSensor,
+    TemperatureSensor& temperatureSensor,
     int ledPin,
     int buzzerPin,
     const char* eventCode,
@@ -35,6 +37,8 @@ public:
 
   void begin();
   void update();
+  void stop();
+  bool isActive() const;
 
 private:
   void activate();
